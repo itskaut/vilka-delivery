@@ -1,0 +1,37 @@
+services:
+  mongo:
+    image: mongo:8.0
+    volumes: [orders-data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand('ping').ok ? 0 : 1)"]
+      interval: 5s
+      timeout: 4s
+      retries: 45
+  catalog:
+    build: .
+    command: ["node", "catalog.mjs"]
+  orders:
+    build: .
+    command: ["node", "orders.mjs"]
+    environment:
+      MONGO_URL: mongodb://mongo:27017
+      CATALOG_URL: http://catalog:4101
+    depends_on:
+      mongo: {condition: service_healthy}
+    restart: on-failure
+  gateway:
+    build: .
+    environment:
+      FULL_GRAPHQL: "1"
+      DEMO_ACCOUNTS: "${DEMO_ACCOUNTS:-1}"
+      MONGO_URL: mongodb://mongo:27017
+      CATALOG_URL: http://catalog:4101
+      ORDERS_URL: http://orders:4102
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      mongo: {condition: service_healthy}
+      orders: {condition: service_started}
+      catalog: {condition: service_started}
+    restart: on-failure
+volumes:
+  orders-data:

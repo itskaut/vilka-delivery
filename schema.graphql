@@ -1,0 +1,14 @@
+enum Status { NEW COOKING READY ON_WAY DELIVERED CANCELLED }
+type Dish { id: ID!, restaurant: ID!, title: String!, price: Int!, category: String!, size: String!, description: String!, photo: String!, badge: String }
+type Line { id: ID!, title: String!, price: Int!, qty: Int! }
+type Event { status: Status!, at: String! }
+type Order {
+  id: ID!, restaurant: ID!, address: String!, lines: [Line!]!,
+  total: Int!, note: String, status: Status!, version: Int!, courier: ID, history: [Event!]!
+}
+input Item { id: ID!, qty: Int! }
+type Query { menu(restaurant: ID!): [Dish!]!, orders: [Order!]! }
+type Mutation {
+  create(restaurant: ID!, address: String!, items: [Item!]!, key: ID!, note: String): Order!
+  advance(id: ID!, version: Int!, status: Status!): Order!
+}

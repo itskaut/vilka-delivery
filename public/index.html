@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вилка — доставка из ресторанов</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <a class="skip" href="#content">К содержанию</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="/" aria-label="Вилка, главная"><span class="brand-mark" aria-hidden="true">в</span>вилка<span class="brand-dot">.</span></a>
+      <nav id="customer-nav" aria-label="Навигация клиента">
+        <button data-view="menu" aria-current="page">Меню</button>
+        <button data-view="orders">Мои заказы</button>
+      </nav>
+      <div class="profile">
+        <span id="account-name" hidden></span>
+        <button id="login-open" class="button button-outline" type="button">Войти</button>
+        <button id="logout" class="button button-outline" type="button" hidden>Выйти</button>
+      </div>
+      <button id="basket-shortcut" class="button button-dark" type="button" aria-label="Корзина">Корзина <span id="basket-count">0</span></button>
+    </div>
+  </header>
+
+  <main id="content" class="shell">
+    <section id="shop" aria-label="Витрина ресторанов">
+      <div id="hero" class="hero">
+        <div class="hero-copy">
+          <span id="hero-type" class="eyebrow">Итальянская кухня</span>
+          <h1 id="hero-title">Паста, пицца<br>и всё к столу</h1>
+          <p id="hero-description">Классика из ресторана «Тесто» с доставкой на дом.</p>
+          <a class="button button-dark" href="#menu-title">Смотреть меню <span aria-hidden="true">↓</span></a>
+        </div>
+        <img id="hero-photo" src="/photos/hero-pasta.webp" alt="">
+      </div>
+      <div class="shop-grid">
+        <section class="catalog" aria-labelledby="menu-title">
+          <div class="menu-heading">
+            <h2 id="menu-title" tabindex="-1">Меню <span id="menu-restaurant">«Тесто»</span></h2>
+            <div class="segmented" id="restaurants" aria-label="Рестораны">
+              <button type="button" data-restaurant="r1" aria-pressed="true">Тесто</button>
+              <button type="button" data-restaurant="r2" aria-pressed="false">Пар</button>
+            </div>
+          </div>
+          <div class="filters">
+            <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Поиск по меню" aria-label="Поиск по меню"></label>
+            <select id="sort" aria-label="Сортировка меню">
+              <option value="menu">По меню</option><option value="price">Сначала дешевле</option><option value="expensive">Сначала дороже</option>
+            </select>
+          </div>
+          <div id="categories" class="categories" aria-label="Категории блюд"></div>
+          <p class="result-count" id="results" aria-live="polite"></p>
+          <div id="dishes" class="dishes"></div>
+        </section>
+
+        <aside id="basket" class="basket" aria-labelledby="basket-title" tabindex="-1">
+          <div class="section-bar"><h2 id="basket-title">Корзина</h2><button id="clear" class="link-button" type="button" hidden>Очистить</button></div>
+          <p id="basket-restaurant" class="muted"></p>
+          <div id="basket-lines"></div>
+          <div id="basket-total" class="amount-row" hidden><span>Итого</span><strong id="sum">0 ₽</strong></div>
+          <button id="checkout-open" class="button button-accent full" type="button" disabled>Оформить заказ</button>
+        </aside>
+      </div>
+    </section>
+
+    <section id="board" class="board" hidden aria-labelledby="board-title">
+      <div class="board-head">
+        <div><p id="board-role" class="eyebrow"></p><h1 id="board-title" tabindex="-1">Мои заказы</h1><p id="board-description" class="muted"></p></div>
+        <button id="refresh" type="button" class="button button-outline">Обновить</button>
+      </div>
+      <div id="order-tabs" class="categories" aria-label="Фильтр заказов"></div>
+      <div id="orders" class="order-grid"></div>
+    </section>
+  </main>
+
+  <footer class="shell footer"><span>Вилка</span><span>Учебная демонстрация доставки</span></footer>
+  <div id="notice" role="status" class="notice" hidden></div>
+
+  <dialog id="auth" aria-labelledby="auth-title">
+    <button class="close" type="button" data-close="auth" aria-label="Закрыть">×</button>
+    <form id="auth-form">
+      <h2 id="auth-title">Вход в аккаунт</h2>
+      <label id="auth-name-label" hidden>Имя <input id="auth-name" maxlength="60" autocomplete="name"></label>
+      <label>Электронная почта <input id="auth-email" type="email" maxlength="254" autocomplete="username" required></label>
+      <label>Пароль <input id="auth-password" type="password" minlength="8" maxlength="128" autocomplete="current-password" required></label>
+      <p id="auth-error" class="error" role="alert"></p>
+      <button id="auth-submit" class="button button-accent full">Войти</button>
+      <button id="auth-toggle" class="link-button" type="button">Создать аккаунт</button>
+    </form>
+  </dialog>
+  <dialog id="details" aria-labelledby="detail-title">
+    <button class="close" type="button" data-close="details" aria-label="Закрыть">×</button>
+    <div id="detail-content"></div>
+  </dialog>
+  <dialog id="checkout" aria-labelledby="checkout-title">
+    <button class="close" type="button" data-close="checkout" aria-label="Закрыть">×</button>
+    <form id="checkout-form">
+      <p class="eyebrow">Доставка</p><h2 id="checkout-title">Оформление заказа</h2>
+      <p id="checkout-summary" class="muted"></p>
+      <label>Адрес доставки <input id="address" minlength="5" maxlength="160" placeholder="Улица, дом, квартира" required></label>
+      <label>Комментарий <textarea id="note" maxlength="200" rows="3" placeholder="Домофон, подъезд или пожелания"></textarea></label>
+      <p id="checkout-error" class="error" role="alert"></p>
+      <button id="checkout-submit" class="button button-accent full">Подтвердить заказ</button>
+    </form>
+  </dialog>
+  <script type="module" src="/app.mjs"></script>
+</body>
+</html>

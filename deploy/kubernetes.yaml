@@ -1,0 +1,194 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: orders-data
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongo
+spec:
+  replicas: 1
+  selector:
+    matchLabels: &id001
+      app: mongo
+  template:
+    metadata:
+      labels: *id001
+    spec:
+      containers:
+      - name: mongo
+        image: mongo:8.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 27017
+        volumeMounts:
+        - name: data
+          mountPath: /data/db
+        readinessProbe:
+          tcpSocket:
+            port: 27017
+          periodSeconds: 4
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: orders-data
+  strategy:
+    type: Recreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo
+spec:
+  selector:
+    app: mongo
+  ports:
+  - port: 27017
+    targetPort: 27017
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog
+spec:
+  replicas: 1
+  selector:
+    matchLabels: &id001
+      app: catalog
+  template:
+    metadata:
+      labels: *id001
+    spec:
+      containers:
+      - name: catalog
+        image: delivery-course:1
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 4101
+        command:
+        - node
+        - catalog.mjs
+        env:
+        - name: BIND
+          value: 0.0.0.0
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 4101
+          periodSeconds: 4
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog
+spec:
+  selector:
+    app: catalog
+  ports:
+  - port: 4101
+    targetPort: 4101
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders
+spec:
+  replicas: 1
+  selector:
+    matchLabels: &id001
+      app: orders
+  template:
+    metadata:
+      labels: *id001
+    spec:
+      containers:
+      - name: orders
+        image: delivery-course:1
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 4102
+        command:
+        - node
+        - orders.mjs
+        env:
+        - name: BIND
+          value: 0.0.0.0
+        - name: MONGO_URL
+          value: mongodb://mongo:27017
+        - name: CATALOG_URL
+          value: http://catalog:4101
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 4102
+          periodSeconds: 4
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders
+spec:
+  selector:
+    app: orders
+  ports:
+  - port: 4102
+    targetPort: 4102
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels: &id001
+      app: gateway
+  template:
+    metadata:
+      labels: *id001
+    spec:
+      containers:
+      - name: gateway
+        image: delivery-course:1
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080
+        command:
+        - node
+        - gateway.mjs
+        env:
+        - name: BIND
+          value: 0.0.0.0
+        - name: MONGO_URL
+          value: mongodb://mongo:27017
+        - name: DEMO_ACCOUNTS
+          value: "1"
+        - name: FULL_GRAPHQL
+          value: '1'
+        - name: CATALOG_URL
+          value: http://catalog:4101
+        - name: ORDERS_URL
+          value: http://orders:4102
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          periodSeconds: 4
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+spec:
+  selector:
+    app: gateway
+  ports:
+  - port: 8080
+    targetPort: 8080

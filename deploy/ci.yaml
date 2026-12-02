@@ -1,0 +1,8 @@
+services:
+  gateway:
+    ports: !reset []
+    healthcheck:
+      test: ["CMD", "node", "-e", "Promise.all(['http://localhost:8080/health','http://orders:4102/health','http://catalog:4101/health'].map(async u=>{if(!(await fetch(u)).ok)throw Error()})).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 4s
+      retries: 30

@@ -1,0 +1,9 @@
+{
+  "name": "restaurant-delivery-coursework",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=24"},
+  "scripts": {"start": "node start.mjs", "test": "node test.mjs"},
+  "dependencies": {"graphql": "16.11.0", "mongodb": "6.17.0"}
+}
