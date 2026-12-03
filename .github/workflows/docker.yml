@@ -1,0 +1,24 @@
+name: Docker integration
+on:
+  push:
+    paths:
+      - '**.mjs'
+      - '**.ts'
+      - '**.graphql'
+      - 'public/**'
+      - 'catalog.json'
+      - 'Dockerfile'
+      - 'compose.yaml'
+      - 'package.json'
+      - 'deploy/**'
+      - '.github/workflows/docker.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash deploy/test-docker.sh
