@@ -1,0 +1,92 @@
+name: Coursework toolchain
+on:
+  push:
+    paths:
+      - '.github/workflows/coursework.yml'
+      - 'deploy/**'
+      - 'architecture/**'
+      - '.idea/**'
+      - '.run/**'
+      - 'Jenkinsfile'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  kubernetes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install kind
+        run: |
+          curl -fsSL --retry 3 https://kind.sigs.k8s.io/dl/v0.29.0/kind-linux-amd64 -o "$RUNNER_TEMP/kind"
+          chmod +x "$RUNNER_TEMP/kind"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Deploy and verify
+        run: bash deploy/test-kubernetes.sh
+
+  jenkins:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Execute the Jenkinsfile in Jenkins
+        run: bash deploy/jenkins/verify.sh
+
+  drawio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Export the editable diagram in draw.io Desktop
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth poppler-utils
+          release=$(curl -fsSL --retry 3 https://api.github.com/repos/jgraph/drawio-desktop/releases/latest)
+          asset=$(jq -er '[.assets[] | select(.name | test("^drawio-x86_64.*[.]AppImage$"))][0].browser_download_url' <<< "$release")
+          curl -fsSL --retry 3 "$asset" -o "$RUNNER_TEMP/drawio"
+          chmod +x "$RUNNER_TEMP/drawio"
+          work="$PWD"
+          cd "$RUNNER_TEMP"
+          ./drawio --appimage-extract >/dev/null
+          xvfb-run -a ./squashfs-root/AppRun --no-sandbox --disable-gpu -x --all-pages -f pdf -o "$work/architecture-export.pdf" "$work/architecture/architecture.drawio"
+          pdfinfo "$work/architecture-export.pdf"
+          test "$(pdfinfo "$work/architecture-export.pdf" | awk '/^Pages:/ {print $2}')" -eq 6
+      - uses: actions/upload-artifact@v4
+        with:
+          name: drawio-export
+          path: architecture-export.pdf
+
+  intellij:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inspect source project in IntelliJ IDEA
+        run: |
+          mkdir -p "$RUNNER_TEMP/idea"
+          curl -fsSL --retry 3 https://download.jetbrains.com/idea/ideaIC-2025.2.4.tar.gz -o "$RUNNER_TEMP/idea.tgz"
+          tar -xzf "$RUNNER_TEMP/idea.tgz" --strip-components=1 -C "$RUNNER_TEMP/idea"
+          "$RUNNER_TEMP/idea/bin/inspect.sh" "$PWD" "$PWD/.idea/inspectionProfiles/Vilka.xml" "$PWD/idea-inspection" -v2
+          ls -la idea-inspection
+          test -n "$(find idea-inspection -name '*.xml' -print -quit)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: intellij-inspection
+          path: idea-inspection/
