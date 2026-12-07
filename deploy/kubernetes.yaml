@@ -55,6 +55,120 @@ spec:
   - port: 27017
     targetPort: 27017
 ---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: catalog-data
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-mongo
+spec:
+  replicas: 1
+  selector:
+    matchLabels: &id001
+      app: catalog-mongo
+  template:
+    metadata:
+      labels: *id001
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+      - name: mongo
+        image: mongo:8.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 27017
+        volumeMounts:
+        - name: data
+          mountPath: /data/db
+        readinessProbe:
+          tcpSocket:
+            port: 27017
+          periodSeconds: 4
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: catalog-data
+  strategy:
+    type: Recreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-mongo
+spec:
+  selector:
+    app: catalog-mongo
+  ports:
+  - port: 27017
+    targetPort: 27017
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: identity-data
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-mongo
+spec:
+  replicas: 1
+  selector:
+    matchLabels: &id001
+      app: identity-mongo
+  template:
+    metadata:
+      labels: *id001
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+      - name: mongo
+        image: mongo:8.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 27017
+        volumeMounts:
+        - name: data
+          mountPath: /data/db
+        readinessProbe:
+          tcpSocket:
+            port: 27017
+          periodSeconds: 4
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: identity-data
+  strategy:
+    type: Recreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity-mongo
+spec:
+  selector:
+    app: identity-mongo
+  ports:
+  - port: 27017
+    targetPort: 27017
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -72,16 +186,15 @@ spec:
       automountServiceAccountToken: false
       containers:
       - name: catalog
-        image: delivery-course:1
+        image: vilka-catalog:1
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 4101
-        command:
-        - node
-        - catalog.mjs
         env:
         - name: BIND
           value: 0.0.0.0
+        - name: MONGO_URL
+          value: mongodb://catalog-mongo:27017
         readinessProbe:
           httpGet:
             path: /health
@@ -116,13 +229,10 @@ spec:
       automountServiceAccountToken: false
       containers:
       - name: orders
-        image: delivery-course:1
+        image: vilka-orders:1
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 4102
-        command:
-        - node
-        - orders.mjs
         env:
         - name: BIND
           value: 0.0.0.0
@@ -150,6 +260,49 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  name: identity
+spec:
+  replicas: 1
+  selector:
+    matchLabels: &id001
+      app: identity
+  template:
+    metadata:
+      labels: *id001
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+      - name: identity
+        image: vilka-auth:1
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 4103
+        env:
+        - name: MONGO_URL
+          value: mongodb://identity-mongo:27017
+        - name: DEMO_ACCOUNTS
+          value: '1'
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 4103
+          periodSeconds: 4
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity
+spec:
+  selector:
+    app: identity
+  ports:
+  - port: 4103
+    targetPort: 4103
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
   name: gateway
 spec:
   replicas: 1
@@ -164,26 +317,21 @@ spec:
       automountServiceAccountToken: false
       containers:
       - name: gateway
-        image: delivery-course:1
+        image: vilka-gateway:1
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 8080
-        command:
-        - node
-        - gateway.mjs
         env:
         - name: BIND
           value: 0.0.0.0
-        - name: MONGO_URL
-          value: mongodb://mongo:27017
-        - name: DEMO_ACCOUNTS
-          value: "1"
         - name: FULL_GRAPHQL
           value: '1'
         - name: CATALOG_URL
           value: http://catalog:4101
         - name: ORDERS_URL
           value: http://orders:4102
+        - name: AUTH_URL
+          value: http://identity:4103
         readinessProbe:
           httpGet:
             path: /health

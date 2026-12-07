@@ -12,10 +12,10 @@ const dir = await mkdtemp(join(tmpdir(),'restaurant-test-'));
 let child;
 async function boot() {
   child = spawn(process.execPath,['start.mjs'],{cwd:new URL('.',import.meta.url),stdio:'ignore',env:{...process.env,
-    PORT:'18180',CATALOG_PORT:'18181',ORDERS_PORT:'18182',CATALOG_URL:'http://127.0.0.1:18181',ORDERS_URL:'http://127.0.0.1:18182',DB_FILE:join(dir,'test.sqlite'),AUTH_DB_FILE:join(dir,'auth.sqlite'),DEMO_ACCOUNTS:'1',SECURE_COOKIES:'0'}});
+    PORT:'18180',CATALOG_PORT:'18181',ORDERS_PORT:'18182',AUTH_PORT:'18183',AUTH_URL:'http://127.0.0.1:18183',CATALOG_URL:'http://127.0.0.1:18181',ORDERS_URL:'http://127.0.0.1:18182',DB_FILE:join(dir,'test.sqlite'),AUTH_DB_FILE:join(dir,'auth.sqlite'),DEMO_ACCOUNTS:'1',SECURE_COOKIES:'0'}});
   for(let i=0;i<80;i++) {
     if(child.exitCode!==null) throw Error('Не удалось запустить тестовый стенд');
-    try { await Promise.all([18180,18181,18182].map(async p=>assert.equal((await fetch('http://127.0.0.1:'+p+'/health')).status,200)));return; } catch {await new Promise(r=>setTimeout(r,75));}
+    try { await Promise.all([18180,18181,18182,18183].map(async p=>assert.equal((await fetch('http://127.0.0.1:'+p+'/health')).status,200)));return; } catch {await new Promise(r=>setTimeout(r,75));}
   }
   throw Error('Стенд не готов');
 }
@@ -151,9 +151,5 @@ try {
     assert.equal(job.note,'Позвоните по приезде');
     assert.ok(!(await call('orders',{},'courier-2')).some(o=>o.id===job.id));
   });
-  if(local) await check('Сохранность после перезапуска трёх процессов',async()=>{await stop();await boot();assert.equal((await call('orders',{})).find(x=>x.id===order.id).status,'DELIVERED');assert.equal((await (await auth('me',undefined,registeredCookie)).json()).account.email,signup.email);});
-  const times=[];
-  for(let batch=0;batch<10;batch++) await Promise.all(Array.from({length:10},async()=>{const t=performance.now();await call('menu',{restaurant:'r1'},'guest');times.push(performance.now()-t)}));
-  times.sort((a,b)=>a-b);
-  console.log('Чтение меню: 100 запросов, серии по 10, p50='+times[49].toFixed(1)+' мс, p95='+times[94].toFixed(1)+' мс');
+  if(local) await check('Сохранность после перезапуска четырёх процессов',async()=>{await stop();await boot();assert.equal((await call('orders',{})).find(x=>x.id===order.id).status,'DELIVERED');assert.equal((await (await auth('me',undefined,registeredCookie)).json()).account.email,signup.email);});
 } finally {await stop();await rm(dir,{recursive:true,force:true});}

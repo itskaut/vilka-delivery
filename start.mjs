@@ -7,7 +7,7 @@ function stop(code) {
   process.exitCode = code;
   for(const child of children) child.kill();
 }
-for(const name of ['catalog','orders','gateway']) {
+for(const name of ['catalog','orders','identity','gateway']) {
   const child = spawn(process.execPath,[name+'.mjs'],{cwd:new URL('.',import.meta.url),stdio:'inherit'});
   children.push(child);
   child.on('exit',code=>{ if(!stopping) stop(code || 1); });

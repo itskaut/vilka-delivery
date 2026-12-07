@@ -1,37 +1,84 @@
+x-mongo: &mongo
+  image: mongo:8.0
+  healthcheck:
+    test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand('ping').ok ? 0 : 1)"]
+    interval: 5s
+    timeout: 4s
+    retries: 45
+
 services:
   mongo:
-    image: mongo:8.0
+    <<: *mongo
     volumes: [orders-data:/data/db]
-    healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand('ping').ok ? 0 : 1)"]
-      interval: 5s
-      timeout: 4s
-      retries: 45
+    networks: [orders-data]
+  catalog-mongo:
+    <<: *mongo
+    volumes: [catalog-data:/data/db]
+    networks: [catalog-data]
+  identity-mongo:
+    <<: *mongo
+    volumes: [identity-data:/data/db]
+    networks: [identity-data]
   catalog:
-    build: .
-    command: ["node", "catalog.mjs"]
+    image: vilka-catalog:1
+    build:
+      context: .
+      dockerfile: services/catalog/Dockerfile
+    environment:
+      MONGO_URL: mongodb://catalog-mongo:27017
+    networks: [api, catalog-data]
+    depends_on:
+      catalog-mongo: {condition: service_healthy}
+    restart: on-failure
   orders:
-    build: .
-    command: ["node", "orders.mjs"]
+    image: vilka-orders:1
+    build:
+      context: .
+      dockerfile: services/orders/Dockerfile
     environment:
       MONGO_URL: mongodb://mongo:27017
       CATALOG_URL: http://catalog:4101
+    networks: [api, orders-data]
     depends_on:
       mongo: {condition: service_healthy}
     restart: on-failure
+  identity:
+    image: vilka-auth:1
+    build:
+      context: .
+      dockerfile: services/auth/Dockerfile
+    environment:
+      MONGO_URL: mongodb://identity-mongo:27017
+      DEMO_ACCOUNTS: "${DEMO_ACCOUNTS:-1}"
+      SECURE_COOKIES: "${SECURE_COOKIES:-0}"
+    networks: [api, identity-data]
+    depends_on:
+      identity-mongo: {condition: service_healthy}
+    restart: on-failure
   gateway:
-    build: .
+    image: vilka-gateway:1
+    build:
+      context: .
+      dockerfile: services/gateway/Dockerfile
     environment:
       FULL_GRAPHQL: "1"
-      DEMO_ACCOUNTS: "${DEMO_ACCOUNTS:-1}"
-      MONGO_URL: mongodb://mongo:27017
       CATALOG_URL: http://catalog:4101
       ORDERS_URL: http://orders:4102
+      AUTH_URL: http://identity:4103
+      WEB_ORIGIN: "${WEB_ORIGIN:-}"
+    networks: [api]
     ports: ["127.0.0.1:8080:8080"]
     depends_on:
-      mongo: {condition: service_healthy}
       orders: {condition: service_started}
       catalog: {condition: service_started}
+      identity: {condition: service_started}
     restart: on-failure
 volumes:
   orders-data:
+  catalog-data:
+  identity-data:
+networks:
+  api:
+  orders-data: {internal: true}
+  catalog-data: {internal: true}
+  identity-data: {internal: true}

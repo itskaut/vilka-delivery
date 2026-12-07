@@ -2,7 +2,7 @@ export async function openAuthStore() {
   if (process.env.MONGO_URL) {
     const {MongoClient} = await import('mongodb');
     const client = await new MongoClient(process.env.MONGO_URL,{serverSelectionTimeoutMS:3000}).connect();
-    const db = client.db('delivery');
+    const db = client.db('identity');
     const accounts = db.collection('accounts');
     const sessions = db.collection('sessions');
     await sessions.createIndex({expiresAt:1},{expireAfterSeconds:0});

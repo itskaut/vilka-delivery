@@ -1,6 +1,7 @@
 import {createHash,randomBytes,randomUUID,scrypt,timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
 import {fail,json,readBody} from './http.mjs';
+import {requireJsonPost} from './request-policy.mjs';
 import {openAuthStore} from './auth-store.mjs';
 
 const derive = promisify(scrypt);
@@ -34,14 +35,6 @@ function credentials(body) {
     fail('Укажите корректную почту и пароль от 8 до 128 символов');
   return {email,password};
 }
-export function requireJsonPost(req) {
-  if (req.headers['sec-fetch-site'] === 'cross-site') fail('Запрос с другого сайта отклонён',403);
-  const origin = req.headers.origin;
-  const allowed = process.env.WEB_ORIGIN;
-  if (origin && (allowed ? origin !== allowed : !['http://','https://'].some(scheme=>origin === scheme + req.headers.host)))
-    fail('Запрос с другого сайта отклонён',403);
-  if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) fail('Ожидается application/json',415);
-}
 export async function openAuth() {
   const store = await openAuthStore();
   if (process.env.DEMO_ACCOUNTS === '1' || (process.env.DEMO_ACCOUNTS === undefined && (process.env.BIND || '127.0.0.1') === '127.0.0.1')) {
@@ -58,7 +51,7 @@ export async function openAuth() {
       attempts.clear();
       windowStart = Date.now();
     }
-    const key = req.socket.remoteAddress || '';
+    const key = req.headers['x-client-address'] || req.socket.remoteAddress || '';
     const count = attempts.get(key) || 0;
     if (count >= 30 || pending >= 4) fail('Слишком много попыток. Попробуйте позже',429);
     attempts.set(key,count + 1);

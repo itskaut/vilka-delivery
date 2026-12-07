@@ -1,11 +1,11 @@
-import {openAuth,requireJsonPost} from './auth.mjs';
+import {requireJsonPost} from './request-policy.mjs';
 import {readFileSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
-import {serve,json,fail,internal,readBody} from './http.mjs';
+import {serve,json,fail,internal,readBody,request} from './http.mjs';
 import {documents} from './public/operations.mjs';
 const catalog = process.env.CATALOG_URL || 'http://127.0.0.1:4101';
 const orders = process.env.ORDERS_URL || 'http://127.0.0.1:4102';
-const auth = await openAuth();
+const auth = process.env.AUTH_URL || 'http://127.0.0.1:4103';
 let graphql, schema;
 if(process.env.FULL_GRAPHQL === '1') {
   const lib = await import('graphql');
@@ -36,11 +36,29 @@ serve(Number(process.env.PORT || 8080),async(req,res)=>{
     res.writeHead(200,{'content-type':mime+'; charset=utf-8'});
     return res.end(readFileSync(new URL('./public/'+file,import.meta.url)));
   }
-  if (req.url.startsWith('/auth/')) return auth.route(req,res);
+  if (req.url.startsWith('/auth/')) {
+    if (req.method !== 'GET' && req.method !== 'POST') fail('Нет ресурса',404);
+    const headers = {
+      cookie:req.headers.cookie || '',
+      'x-client-address':req.socket.remoteAddress || ''
+    };
+    let body;
+    if (req.method === 'POST') {
+      requireJsonPost(req);
+      headers['content-type'] = 'application/json';
+      body = JSON.stringify(await readBody(req));
+    }
+    const response = await request(auth+req.url,{method:req.method,headers,body});
+    res.setHeader('Cache-Control','no-store');
+    const cookie = response.headers.get('set-cookie');
+    if (cookie) res.setHeader('Set-Cookie',cookie);
+    return json(res,await response.json(),response.status);
+  }
   if (req.method !== 'POST' || req.url !== '/graphql') fail('Нет ресурса',404);
   requireJsonPost(req);
   res.setHeader('Cache-Control','no-store');
-  const principal = await auth.current(req);
+  const cookie = req.headers.cookie;
+  const principal = cookie ? (await internal(auth+'/auth/me',{headers:{cookie}})).account : null;
   function identityHeaders() {
     if (!principal) fail('Войдите в аккаунт',401);
     const expected = req.headers['x-expected-account'];

@@ -7,7 +7,7 @@ on:
       - '**.graphql'
       - 'public/**'
       - 'catalog.json'
-      - 'Dockerfile'
+      - 'services/**'
       - 'compose.yaml'
       - 'package.json'
       - 'deploy/**'

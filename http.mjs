@@ -29,10 +29,12 @@ export function serve(port, handler) {
   });
   app.listen(port, process.env.BIND || '127.0.0.1', () => console.log('Готов порт', port));
 }
-export async function internal(url, init) {
-  let response;
-  try { response = await fetch(url, {...init, signal:AbortSignal.timeout(3500)}); }
+export async function request(url, init) {
+  try { return await fetch(url, {...init, signal:AbortSignal.timeout(3500)}); }
   catch { fail('Сервис временно недоступен', 503); }
+}
+export async function internal(url, init) {
+  const response = await request(url, init);
   const data = await response.json();
   if (!response.ok) fail(data.error || 'Ошибка сервиса', response.status);
   return data;
