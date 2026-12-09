@@ -2,13 +2,13 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-docker compose stop gateway identity
-docker compose up -d --wait --wait-timeout 240 mongo identity-mongo
+docker compose down --remove-orphans
+docker compose up -d --wait --wait-timeout 240 orders-mongo identity-mongo
 
 for collection in accounts sessions; do
   {
     printf 'const records = [];\n'
-    docker compose exec -T mongo mongosh delivery --quiet --norc --eval "
+    docker compose exec -T orders-mongo mongosh delivery --quiet --norc --eval "
       db.getCollection('$collection').find().forEach(doc =>
         print('records.push(EJSON.parse(' + JSON.stringify(EJSON.stringify(doc)) + '));')
       );

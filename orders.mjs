@@ -1,8 +1,8 @@
 import {mayAdvance} from "./lifecycle.ts";
 import {randomUUID,createHash} from 'node:crypto';
 import {serve,json,fail,internal,readBody} from './http.mjs';
-import {openStore} from './store.mjs';
-const store = await openStore();
+import {openOrdersStore} from './orders-store.mjs';
+const store = await openOrdersStore();
 const catalog = process.env.CATALOG_URL || 'http://127.0.0.1:4101';
 function visible(o, role, who) {
   if(role === 'customer') return o.owner === who;

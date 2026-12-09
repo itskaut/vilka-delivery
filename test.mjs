@@ -12,7 +12,7 @@ const dir = await mkdtemp(join(tmpdir(),'restaurant-test-'));
 let child;
 async function boot() {
   child = spawn(process.execPath,['start.mjs'],{cwd:new URL('.',import.meta.url),stdio:'ignore',env:{...process.env,
-    PORT:'18180',CATALOG_PORT:'18181',ORDERS_PORT:'18182',AUTH_PORT:'18183',AUTH_URL:'http://127.0.0.1:18183',CATALOG_URL:'http://127.0.0.1:18181',ORDERS_URL:'http://127.0.0.1:18182',DB_FILE:join(dir,'test.sqlite'),AUTH_DB_FILE:join(dir,'auth.sqlite'),DEMO_ACCOUNTS:'1',SECURE_COOKIES:'0'}});
+    PORT:'18180',CATALOG_PORT:'18181',ORDERS_PORT:'18182',IDENTITY_PORT:'18183',IDENTITY_URL:'http://127.0.0.1:18183',CATALOG_URL:'http://127.0.0.1:18181',ORDERS_URL:'http://127.0.0.1:18182',DB_FILE:join(dir,'test.sqlite'),IDENTITY_DB_FILE:join(dir,'identity.sqlite'),DEMO_ACCOUNTS:'1',SECURE_COOKIES:'0'}});
   for(let i=0;i<80;i++) {
     if(child.exitCode!==null) throw Error('Не удалось запустить тестовый стенд');
     try { await Promise.all([18180,18181,18182,18183].map(async p=>assert.equal((await fetch('http://127.0.0.1:'+p+'/health')).status,200)));return; } catch {await new Promise(r=>setTimeout(r,75));}

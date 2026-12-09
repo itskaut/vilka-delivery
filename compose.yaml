@@ -7,7 +7,7 @@ x-mongo: &mongo
     retries: 45
 
 services:
-  mongo:
+  orders-mongo:
     <<: *mongo
     volumes: [orders-data:/data/db]
     networks: [orders-data]
@@ -36,17 +36,17 @@ services:
       context: .
       dockerfile: services/orders/Dockerfile
     environment:
-      MONGO_URL: mongodb://mongo:27017
+      MONGO_URL: mongodb://orders-mongo:27017
       CATALOG_URL: http://catalog:4101
     networks: [api, orders-data]
     depends_on:
-      mongo: {condition: service_healthy}
+      orders-mongo: {condition: service_healthy}
     restart: on-failure
   identity:
-    image: vilka-auth:1
+    image: vilka-identity:1
     build:
       context: .
-      dockerfile: services/auth/Dockerfile
+      dockerfile: services/identity/Dockerfile
     environment:
       MONGO_URL: mongodb://identity-mongo:27017
       DEMO_ACCOUNTS: "${DEMO_ACCOUNTS:-1}"
@@ -64,7 +64,7 @@ services:
       FULL_GRAPHQL: "1"
       CATALOG_URL: http://catalog:4101
       ORDERS_URL: http://orders:4102
-      AUTH_URL: http://identity:4103
+      IDENTITY_URL: http://identity:4103
       WEB_ORIGIN: "${WEB_ORIGIN:-}"
     networks: [api]
     ports: ["127.0.0.1:8080:8080"]

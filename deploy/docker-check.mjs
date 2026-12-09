@@ -83,7 +83,7 @@ if (process.argv[2] === 'contract') {
       assert.equal((await db.collection('accounts').findOne({_id:email})).id,account.id);
       assert.ok(await db.collection('sessions').findOne({email,expiresAt:{$gt:new Date()}}));
     }),
-    withMongo('ORDERS','delivery',async db => {
+    withMongo('ORDERS','orders',async db => {
       assert.equal((await db.collection('orders').findOne({_id:order.id})).owner,account.id);
     }),
     withMongo('CATALOG','catalog',async db => {

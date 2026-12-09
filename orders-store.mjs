@@ -1,11 +1,32 @@
-export async function openStore() {
+import {connectMongo} from './mongo-connect.mjs';
+
+async function migrateLegacyOrders(client, db) {
+  const migrations = db.collection('_migrations');
+  const migration = {_id: 'delivery.orders'};
+  if (await migrations.findOne(migration)) return;
+
+  const legacy = client.db('delivery').collection('orders');
+  if (!await legacy.findOne({}, {projection: {_id: 1}})) return;
+
+  // If startup was interrupted, copy the remaining records and keep newer versions.
+  await legacy.aggregate([{$merge: {
+    into: {db: db.databaseName, coll: 'orders'},
+    on: '_id',
+    whenMatched: 'keepExisting',
+    whenNotMatched: 'insert'
+  }}]).toArray();
+  await migrations.updateOne(migration, {$setOnInsert: {completedAt: new Date()}}, {upsert: true});
+  console.info('[Orders] Перенос delivery.orders в orders.orders завершён.');
+}
+
+export async function openOrdersStore() {
   if (process.env.MONGO_URL) {
-    const {MongoClient} = await import('mongodb');
-    const client = new MongoClient(process.env.MONGO_URL,{serverSelectionTimeoutMS:3000});
-    await client.connect();
-    const col = client.db('delivery').collection('orders');
+    const client = await connectMongo(process.env.MONGO_URL, 'Orders');
+    const db = client.db('orders');
+    const col = db.collection('orders');
     await col.createIndex({owner:1,key:1},{unique:true});
     await col.createIndex({restaurant:1,status:1});
+    await migrateLegacyOrders(client, db);
     return {
       get:id=>col.findOne({_id:id}), byKey:(owner,key)=>col.findOne({owner,key}),
       list:()=>col.find().sort({created:-1,_id:1}).toArray(),

@@ -1,11 +1,12 @@
+import {connectMongo} from './mongo-connect.mjs';
+
 import {readFileSync} from 'node:fs';
 import {serve, json, fail} from './http.mjs';
 const seed = JSON.parse(readFileSync(new URL('./catalog.json',import.meta.url)));
 let menu = restaurant => seed.filter(dish => dish.restaurant === restaurant);
 
 if (process.env.MONGO_URL) {
-  const {MongoClient} = await import('mongodb');
-  const client = await new MongoClient(process.env.MONGO_URL,{serverSelectionTimeoutMS:3000}).connect();
+  const client = await connectMongo(process.env.MONGO_URL, 'Catalog');
   const dishes = client.db('catalog').collection('dishes');
   await dishes.createIndex({restaurant:1,position:1});
   await dishes.bulkWrite(seed.map((dish, position) => ({

@@ -13,7 +13,7 @@ services:
       dockerfile: services/check/Dockerfile
     environment:
       TEST_URL: http://gateway:8080
-      MONGO_ORDERS_URL: mongodb://mongo:27017
+      MONGO_ORDERS_URL: mongodb://orders-mongo:27017
       MONGO_CATALOG_URL: mongodb://catalog-mongo:27017
       MONGO_IDENTITY_URL: mongodb://identity-mongo:27017
     networks: [api, orders-data, catalog-data, identity-data]

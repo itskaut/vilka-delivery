@@ -12,12 +12,14 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: mongo
+  name: orders-mongo
+  labels:
+    tier: storage
 spec:
   replicas: 1
   selector:
     matchLabels: &id001
-      app: mongo
+      app: orders-mongo
   template:
     metadata:
       labels: *id001
@@ -47,10 +49,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: mongo
+  name: orders-mongo
 spec:
   selector:
-    app: mongo
+    app: orders-mongo
   ports:
   - port: 27017
     targetPort: 27017
@@ -70,6 +72,8 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: catalog-mongo
+  labels:
+    tier: storage
 spec:
   replicas: 1
   selector:
@@ -127,6 +131,8 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: identity-mongo
+  labels:
+    tier: storage
 spec:
   replicas: 1
   selector:
@@ -237,7 +243,7 @@ spec:
         - name: BIND
           value: 0.0.0.0
         - name: MONGO_URL
-          value: mongodb://mongo:27017
+          value: mongodb://orders-mongo:27017
         - name: CATALOG_URL
           value: http://catalog:4101
         readinessProbe:
@@ -274,7 +280,7 @@ spec:
       automountServiceAccountToken: false
       containers:
       - name: identity
-        image: vilka-auth:1
+        image: vilka-identity:1
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 4103
@@ -330,7 +336,7 @@ spec:
           value: http://catalog:4101
         - name: ORDERS_URL
           value: http://orders:4102
-        - name: AUTH_URL
+        - name: IDENTITY_URL
           value: http://identity:4103
         readinessProbe:
           httpGet:

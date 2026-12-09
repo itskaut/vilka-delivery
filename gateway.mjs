@@ -5,7 +5,7 @@ import {serve,json,fail,internal,readBody,request} from './http.mjs';
 import {documents} from './public/operations.mjs';
 const catalog = process.env.CATALOG_URL || 'http://127.0.0.1:4101';
 const orders = process.env.ORDERS_URL || 'http://127.0.0.1:4102';
-const auth = process.env.AUTH_URL || 'http://127.0.0.1:4103';
+const identity = process.env.IDENTITY_URL || process.env.AUTH_URL || 'http://127.0.0.1:4103';
 let graphql, schema;
 if(process.env.FULL_GRAPHQL === '1') {
   const lib = await import('graphql');
@@ -48,7 +48,7 @@ serve(Number(process.env.PORT || 8080),async(req,res)=>{
       headers['content-type'] = 'application/json';
       body = JSON.stringify(await readBody(req));
     }
-    const response = await request(auth+req.url,{method:req.method,headers,body});
+    const response = await request(identity+req.url,{method:req.method,headers,body});
     res.setHeader('Cache-Control','no-store');
     const cookie = response.headers.get('set-cookie');
     if (cookie) res.setHeader('Set-Cookie',cookie);
@@ -58,7 +58,7 @@ serve(Number(process.env.PORT || 8080),async(req,res)=>{
   requireJsonPost(req);
   res.setHeader('Cache-Control','no-store');
   const cookie = req.headers.cookie;
-  const principal = cookie ? (await internal(auth+'/auth/me',{headers:{cookie}})).account : null;
+  const principal = cookie ? (await internal(identity+'/auth/me',{headers:{cookie}})).account : null;
   function identityHeaders() {
     if (!principal) fail('Войдите в аккаунт',401);
     const expected = req.headers['x-expected-account'];

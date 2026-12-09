@@ -2,7 +2,7 @@ import {createHash,randomBytes,randomUUID,scrypt,timingSafeEqual} from 'node:cry
 import {promisify} from 'node:util';
 import {fail,json,readBody} from './http.mjs';
 import {requireJsonPost} from './request-policy.mjs';
-import {openAuthStore} from './auth-store.mjs';
+import {openIdentityStore} from './identity-store.mjs';
 
 const derive = promisify(scrypt);
 const maxAge = 8 * 60 * 60;
@@ -35,8 +35,8 @@ function credentials(body) {
     fail('Укажите корректную почту и пароль от 8 до 128 символов');
   return {email,password};
 }
-export async function openAuth() {
-  const store = await openAuthStore();
+export async function openIdentityRoutes() {
+  const store = await openIdentityStore();
   if (process.env.DEMO_ACCOUNTS === '1' || (process.env.DEMO_ACCOUNTS === undefined && (process.env.BIND || '127.0.0.1') === '127.0.0.1')) {
     for (const [login,id,role,name] of demoAccounts) {
       const email = login + '@vilka.test';

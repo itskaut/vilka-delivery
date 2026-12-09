@@ -1,7 +1,8 @@
-export async function openAuthStore() {
+import {connectMongo} from './mongo-connect.mjs';
+
+export async function openIdentityStore() {
   if (process.env.MONGO_URL) {
-    const {MongoClient} = await import('mongodb');
-    const client = await new MongoClient(process.env.MONGO_URL,{serverSelectionTimeoutMS:3000}).connect();
+    const client = await connectMongo(process.env.MONGO_URL, 'Identity');
     const db = client.db('identity');
     const accounts = db.collection('accounts');
     const sessions = db.collection('sessions');
@@ -21,7 +22,7 @@ export async function openAuthStore() {
     };
   }
   const {DatabaseSync} = await import('node:sqlite');
-  const db = new DatabaseSync(process.env.AUTH_DB_FILE || 'accounts.sqlite');
+  const db = new DatabaseSync(process.env.IDENTITY_DB_FILE || process.env.AUTH_DB_FILE || 'accounts.sqlite');
   db.exec('PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS accounts (email TEXT PRIMARY KEY, data TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires INTEGER NOT NULL)');
   const get = email => {
     const row = db.prepare('SELECT data FROM accounts WHERE email=?').get(email);

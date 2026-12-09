@@ -14,7 +14,7 @@ cleanup() {
   trap - EXIT
   if (( result != 0 )); then
     compose ps -a >&2 || true
-    compose logs --tail=80 gateway orders catalog identity mongo catalog-mongo identity-mongo >&2 || true
+    compose logs --tail=80 gateway orders catalog identity orders-mongo catalog-mongo identity-mongo >&2 || true
   fi
   if ! compose down --volumes; then
     echo "Не удалось удалить тестовый проект $project" >&2

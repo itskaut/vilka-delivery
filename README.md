@@ -9,7 +9,7 @@
 | Gateway | 8080 | Витрина и GraphQL. Передаёт запросы предметным сервисам по HTTP. |
 | Identity | 4103 | Регистрация, вход и сессии. Свой MongoDB и том `identity-data`. |
 | Catalog | 4101 | Меню и цены. Свой MongoDB и том `catalog-data`. JSON служит для начального наполнения. |
-| Orders | 4102 | Заказы, правила переходов и история. Свой MongoDB и том `orders-data`. |
+| Orders | 4102 | Заказы, правила переходов и история. MongoDB `orders-mongo`, база и коллекция `orders.orders`, том `orders-data`. |
 
 Каждый компонент имеет отдельный Dockerfile, образ и Deployment. Gateway обращается к остальным по HTTP. Orders запрашивает актуальные цены у Catalog. В Compose у каждой базы своя внутренняя сеть. При обычном запуске наружу доступен только Gateway на `127.0.0.1:8080`.
 
@@ -24,14 +24,18 @@ docker compose ps
 
 Первая сборка загружает образы Docker и npm-зависимости. После запуска четырёх компонентов и трёх экземпляров MongoDB откройте http://localhost:8080. Node.js отдельно на Mac устанавливать не требуется. Если порт 8080 занят автономным стендом, завершите его через Ctrl+C.
 
-Для остановки с сохранением заказов выполните `docker compose stop`. Для повторного запуска используйте `docker compose up -d`. Именованные тома сохраняют данные между запусками. При обновлении старого стенда с зарегистрированными пользователями запустите в том же проекте Compose:
+Именованные тома сохраняют данные. Для остановки используйте `docker compose stop`, для повторного запуска — `docker compose up -d`.
+
+При обновлении действующего стенда Compose выполните команды в прежнем проекте с тем же именем:
 
 ```sh
-bash deploy/migrate-compose-identity.sh
-docker compose up --build -d
+docker compose down --remove-orphans
+docker compose up --build -d --wait
 ```
 
-Сценарий копирует прежние учётные записи и сессии из `delivery` в отдельную базу `identity`. Заказы сохраняются в прежнем томе `orders-data`. Для чистого стенда достаточно обычного запуска.
+Первая команда убирает прежний контейнер `mongo`, сохраняя том `orders-data`. При старте Orders переносит записи из `delivery.orders` в `orders.orders`. Исходные записи остаются в прежней базе. Перенос можно продолжить после прерывания. Записи, которые уже есть в новой коллекции, сохраняются.
+
+Если стенд создан до выделения Identity в отдельный сервис, сначала выполните `bash deploy/migrate-compose-identity.sh`. Этот сценарий переносит прежние учётные записи и сессии из `delivery` в `identity`. Затем запустите весь стенд командой `docker compose up --build -d --wait`.
 
 ## Запуск без Docker
 
@@ -88,19 +92,24 @@ bash deploy/test-docker.sh 2>&1 | tee docker-verification.txt
 
 ```sh
 docker compose ps -a
-docker compose logs --tail=80 gateway orders catalog identity mongo catalog-mongo identity-mongo
+docker compose logs --tail=80 gateway orders catalog identity orders-mongo catalog-mongo identity-mongo
 ```
 
 Для локального кластера kind с именем kind, настроенным kubectl и StorageClass по умолчанию:
 
 ```sh
 bash deploy/build-images.sh
-kind load docker-image vilka-gateway:1 vilka-auth:1 vilka-catalog:1 vilka-orders:1
+kind load docker-image vilka-gateway:1 vilka-identity:1 vilka-catalog:1 vilka-orders:1
 kubectl create namespace delivery-course
 kubectl apply -n delivery-course -f deploy/kubernetes.yaml
 kubectl wait -n delivery-course --for=condition=available deployment --all --timeout=240s
-kubectl port-forward -n delivery-course svc/gateway 8080:8080
+kubectl get deployments,pods,svc,pvc -n delivery-course
+kubectl port-forward -n delivery-course svc/gateway 8081:8080
 ```
+
+Для снимка чистого развёртывания используйте новый кластер kind и смотрите колонку `RESTARTS` в выводе `kubectl get pods`. При обновлении существующего пространства имён со старым Deployment `mongo` остановите Orders и удалите старые Deployment и Service `mongo` перед применением манифеста. PVC `orders-data` сохраняется и подключается к `orders-mongo`.
+
+Catalog, Identity и Orders начинают обслуживать запросы после подключения к MongoDB и подготовки хранилища. При временной недоступности базы выполняется до 24 попыток выбора сервера с тайм-аутом 3 с на попытку и паузой до 5 с. Gateway обращается к сервисам по HTTP.
 
 Jenkinsfile рассчитан на Linux-агента с Node.js 24, Git, Docker и Compose 2.24.4+. Укажите репозиторий проекта в задании Pipeline from SCM. Конвейер проверяет автономный режим и изолированную контейнерную сборку. Файлы Docker, Kubernetes и Jenkins подготовлены для воспроизведения. Протокол автономной проверки находится в verification.txt. Результаты контейнерного прогона сохраняются отдельно.
 
@@ -108,14 +117,14 @@ Jenkinsfile рассчитан на Linux-агента с Node.js 24, Git, Docke
 
 - `public/` — витрина, корзина, личный кабинет, очереди кухни и курьера. Корзины разделены по клиенту и ресторану и хранятся в браузере. Иллюстрации показывают пример подачи для категории. Состав конкретного блюда приведён в карточке.
 - `gateway.mjs`, `schema.graphql` — внешний контракт и проверка сессии.
-- `identity.mjs`, `auth.mjs`, `auth-store.mjs` — регистрация, вход, выход и хранение сессий.
+- `identity.mjs`, `identity-routes.mjs`, `identity-store.mjs` — регистрация, вход, выход и хранение сессий.
 - `catalog.mjs`, `catalog.json` — меню, цены, категории, состав и порции. В Compose и Kubernetes JSON заполняет отсутствующие записи при запуске. Чтение меню выполняется из MongoDB Catalog.
-- `orders.mjs`, `lifecycle.ts`, `store.mjs` — сумма заказа, снимок цен, доступ участников, переходы и хранение.
+- `orders.mjs`, `lifecycle.ts`, `orders-store.mjs` — сумма заказа, снимок цен, доступ участников, переходы и хранение.
 - `architecture/` — схемы из пояснительной записки. В расширенной версии заказ также хранит необязательный комментарий `note` и может перейти в конечный статус `CANCELLED`. Успешный сценарий доставки сохраняет прежние пять стадий.
 
 ## Проверка инструментов из задания
 
 - Git хранит исходники, манифесты и историю изменений. IntelliJ IDEA использует проектный профиль `.idea/inspectionProfiles/Vilka.xml` и конфигурацию запуска в `.run`. Для запуска из IDE нужен плагин Node.js и настроенный интерпретатор Node.js 24.
 - Файл `architecture/architecture.drawio` содержит шесть редактируемых схем. В GitHub Actions задача drawio открывает его в draw.io Desktop и сохраняет многостраничный PDF.
-- `bash deploy/test-kubernetes.sh` создаёт временный кластер kind, применяет манифесты в пространстве имён `delivery-course` и проверяет заказ и сессию до и после перезапуска Deployment. Нужны Docker, kind и kubectl. Скрипт использует отдельный kubeconfig и удаляет свой кластер после проверки.
+- `bash deploy/test-kubernetes.sh` создаёт временный кластер kind, применяет манифесты в пространстве имён `delivery-course` и проверяет запуск приложения при задержке MongoDB, отсутствие перезапусков контейнеров при старте, сохранность заказа и сессии после перезапуска Deployment и перенос старого заказа. Нужны Docker, kind и kubectl. Скрипт использует отдельный kubeconfig и удаляет свой кластер после проверки.
 - `Jenkinsfile` выполняет автономные тесты и прогон Docker Compose. В GitHub Actions задача jenkins запускает отдельный экземпляр Jenkins с этим файлом и проверяет результат сборки.
