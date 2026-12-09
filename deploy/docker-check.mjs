@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {MongoClient} from 'mongodb';
 
-const base = process.env.TEST_URL || 'http://localhost:8080';
+const base = process.env.TEST_URL || 'http://127.0.0.1:8082';
 const submit = (route, payload, cookie) => fetch(base+route, {
   method:'POST',
   headers:{'content-type':'application/json', ...(cookie && {cookie})},
